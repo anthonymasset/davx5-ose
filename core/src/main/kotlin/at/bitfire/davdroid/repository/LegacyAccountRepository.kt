@@ -158,7 +158,15 @@ internal class LegacyAccountRepository @Inject constructor(
         info: ServiceInfo
     ): Long {
         // insert service
-        val service = Service(0, accountName, null, type, info.principal)
+        val service = Service(
+            id = 0,
+            accountName = accountName,
+            accountId = null,
+            type = type,
+            principal = info.principal,
+            jmapSessionUrl = info.jmapSessionUrl,
+            jmapAccountId = info.jmapAccountId
+        )
         val serviceId = serviceRepository.insertOrReplaceBlocking(service)
 
         // insert home sets

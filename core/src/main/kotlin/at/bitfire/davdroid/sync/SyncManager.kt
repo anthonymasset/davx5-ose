@@ -31,6 +31,8 @@ import at.bitfire.davdroid.resource.local.LocalResource
 import at.bitfire.davdroid.resource.local.SyncState
 import at.bitfire.davdroid.resource.remote.CollectionSyncItem
 import at.bitfire.davdroid.resource.remote.InternalMemberState
+import at.bitfire.davdroid.resource.remote.InvalidSyncStateException
+import at.bitfire.davdroid.resource.remote.RemoteMemberException
 import at.bitfire.davdroid.resource.remote.WebDavCollection
 import at.bitfire.davdroid.resource.remote.member
 import at.bitfire.davdroid.util.DavUtils.extractFileName
@@ -275,6 +277,8 @@ abstract class SyncManager<LocalType : LocalResource>(
                                 additionalHeaders = pushDontNotifyHeader,
                             )
                             numDeleted++
+                        } catch (_: RemoteMemberException) {
+                            logger.warning("Couldn't delete $fileName from server; ignoring (may be downloaded again)")
                         } catch (_: HttpException) {
                             logger.warning("Couldn't delete $fileName from server; ignoring (may be downloaded again)")
                         }
@@ -345,7 +349,7 @@ abstract class SyncManager<LocalType : LocalResource>(
                     // success (no exception thrown)
                     onSuccessfulUpload(
                         local = local,
-                        newFileName = fileName,
+                        newFileName = result.fileName ?: fileName,
                         eTag = result.eTag,
                         scheduleTag = result.scheduleTag,
                         context = upload.onSuccessContext
@@ -400,7 +404,13 @@ abstract class SyncManager<LocalType : LocalResource>(
                     discardLocalChange(local)
                 }
 
-                is NotFoundException, is GoneException -> {
+                is RemoteMemberException.Rejected -> {
+                    // protocol-neutral equivalent of 403 (see above)
+                    logger.log(Level.WARNING, "Upload rejected by server, discarding local change", ex)
+                    discardLocalChange(local)
+                }
+
+                is NotFoundException, is GoneException, is RemoteMemberException.NotFound -> {
                     // HTTP 404 Not Found / 410 Gone
                     if (existingFileName == null) {
                         // We wanted to create a new resource, so the collection itself is not there (anymore).
@@ -413,7 +423,7 @@ abstract class SyncManager<LocalType : LocalResource>(
                     }
                 }
 
-                is PreconditionFailedException -> {
+                is PreconditionFailedException, is RemoteMemberException.Conflict -> {
                     // HTTP 412 Precondition failed
                     //
                     // When updating, our If-Match / If-Schedule-Tag-Match didn't match, so the resource
@@ -691,8 +701,10 @@ abstract class SyncManager<LocalType : LocalResource>(
             logger.info("Listing changes since $syncState")
             val changesResult = try {
                 processChanges(remoteCollection.listChanges(syncState), capabilities)
-            } catch (e: HttpException) {
-                if (e.errors.contains(Error(WebDAV.ValidSyncToken))) {
+            } catch (e: Exception) {
+                val invalidSyncState = e is InvalidSyncStateException ||
+                        (e is HttpException && e.errors.contains(Error(WebDAV.ValidSyncToken)))
+                if (invalidSyncState) {
                     logger.info("Sync token invalid, performing initial sync")
                     initialSync = true
                     resetPresentRemotely()

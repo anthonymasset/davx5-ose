@@ -167,7 +167,15 @@ internal class DbAccountRepository @Inject constructor(
         info: DavResourceFinder.Configuration.ServiceInfo
     ): Long {
         // insert service
-        val service = Service(0, null, accountId.id, type, info.principal)
+        val service = Service(
+            id = 0,
+            accountName = null,
+            accountId = accountId.id,
+            type = type,
+            principal = info.principal,
+            jmapSessionUrl = info.jmapSessionUrl,
+            jmapAccountId = info.jmapAccountId
+        )
         val serviceId = serviceRepository.insertOrReplaceBlocking(service)
 
         // insert home sets

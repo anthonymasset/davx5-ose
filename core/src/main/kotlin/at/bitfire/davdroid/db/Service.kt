@@ -19,6 +19,9 @@ annotation class ServiceType
  * A service entity.
  *
  * Services represent accounts and are unique. They are of type CardDAV or CalDAV and may have an associated principal.
+ *
+ * The type describes the kind of data (contacts or calendars). If [jmapSessionUrl] is set, the data is
+ * synchronized over JMAP instead of CardDAV/CalDAV.
  */
 @Entity(
     tableName = "service",
@@ -47,8 +50,31 @@ data class Service(
     @ServiceType
     val type: String,
 
-    val principal: Url? = null
+    val principal: Url? = null,
+
+    /** JMAP session resource URL; *null* for CalDAV/CardDAV services */
+    val jmapSessionUrl: Url? = null,
+
+    /** JMAP account ID (within the session) that holds the data of this service */
+    val jmapAccountId: String? = null,
+
+    /** JMAP Web Push: VAPID public key of the server (`urn:ietf:params:jmap:webpush-vapid`), if available */
+    val jmapPushVapidKey: String? = null,
+
+    /** JMAP push: ID of the `PushSubscription` that is registered at the server */
+    val jmapPushSubscriptionId: String? = null,
+
+    /** JMAP push: push resource (= UnifiedPush endpoint) that has been used for [jmapPushSubscriptionId] */
+    val jmapPushEndpoint: String? = null,
+
+    /** JMAP push: when [jmapPushSubscriptionId] expires (timestamp in epoch seconds) */
+    val jmapPushExpires: Long? = null
 ) {
+
+    /** Whether this service is synchronized over JMAP (instead of CalDAV/CardDAV). */
+    fun isJmap(): Boolean =
+        jmapSessionUrl != null && jmapAccountId != null
+
 
     init {
         // Make sure always accountName or accountId is set, but not both.

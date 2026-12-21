@@ -12,12 +12,16 @@ import at.bitfire.davdroid.resource.local.LocalCalendar
 import at.bitfire.davdroid.resource.local.LocalCalendarStore
 import at.bitfire.davdroid.resource.remote.CalDavCollection
 import at.bitfire.davdroid.resource.remote.CalendarQueryFilter
+import at.bitfire.davdroid.resource.remote.WebDavCollection
+import at.bitfire.davdroid.resource.remote.jmap.JmapCalendarCollection
+import at.bitfire.davdroid.network.jmap.JmapClient
 import at.bitfire.synctools.storage.LocalStorageClient
 import at.bitfire.synctools.storage.calendar.AndroidCalendarProvider
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import net.fortuna.ical4j.model.Component
+import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.logging.Level
 
@@ -49,6 +53,9 @@ class CalendarSyncer @AssistedInject constructor(
 
     override val serviceType: String
         get() = Service.TYPE_CALDAV
+
+    /** JMAP client (session is fetched once per sync run and only for JMAP services) */
+    private var jmapClient: JmapClient? = null
 
 
     override fun prepare(client: LocalStorageClient): Boolean {
@@ -90,15 +97,34 @@ class CalendarSyncer @AssistedInject constructor(
             syncResult = syncResult,
             localCalendar = localCollection,
             collectionInfo = remoteCollectionInfo,
-            remoteCollection = CalDavCollection(
-                httpClient = httpClient,
-                url = remoteCollectionInfo.url,
-                filter = CalendarQueryFilter(components = listOf(Component.VEVENT), timeRangeStart = limitStart)
-            ),
+            remoteCollection = remoteCollection(remoteCollectionInfo, limitStart),
             resync = resync,
             settings = settings
         )
         syncManager.performSync()
+    }
+
+    /**
+     * Creates the remote calendar: [JmapCalendarCollection] for JMAP services, [CalDavCollection] otherwise.
+     */
+    private suspend fun remoteCollection(collection: Collection, limitStart: Instant?): WebDavCollection {
+        val service = serviceRepository.get(collection.serviceId)
+        if (service == null || !service.isJmap())
+            return CalDavCollection(
+                httpClient = httpClient,
+                url = collection.url,
+                filter = CalendarQueryFilter(components = listOf(Component.VEVENT), timeRangeStart = limitStart)
+            )
+
+        val client = jmapClient
+            ?: JmapClient.connect(httpClient, requireNotNull(service.jmapSessionUrl)).also { jmapClient = it }
+        return JmapCalendarCollection(
+            client = client,
+            accountId = requireNotNull(service.jmapAccountId),
+            calendarId = requireNotNull(collection.remoteId) { "JMAP calendar without remote ID" },
+            collectionUrl = collection.url,
+            timeRangeStart = limitStart
+        )
     }
 
 }

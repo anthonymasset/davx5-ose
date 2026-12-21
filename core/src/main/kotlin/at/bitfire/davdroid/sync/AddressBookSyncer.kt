@@ -13,7 +13,10 @@ import at.bitfire.davdroid.di.qualifier.IoDispatcher
 import at.bitfire.davdroid.resource.local.AddressBookAccountManager
 import at.bitfire.davdroid.resource.local.LocalAddressBook
 import at.bitfire.davdroid.resource.local.LocalAddressBookStore
+import at.bitfire.davdroid.network.jmap.JmapClient
 import at.bitfire.davdroid.resource.remote.CardDavCollection
+import at.bitfire.davdroid.resource.remote.WebDavCollection
+import at.bitfire.davdroid.resource.remote.jmap.JmapAddressBookCollection
 import at.bitfire.synctools.storage.LocalStorageClient
 import at.bitfire.synctools.storage.contacts.AddressContract.asSyncAdapter
 import dagger.assisted.Assisted
@@ -57,6 +60,9 @@ class AddressBookSyncer @AssistedInject constructor(
 
     override val serviceType: String
         get() = Service.TYPE_CARDDAV
+
+    /** JMAP client (session is fetched once per sync run and only for JMAP services) */
+    private var jmapClient: JmapClient? = null
 
 
     override fun getDbSyncCollections(serviceId: Long): List<Collection> =
@@ -108,7 +114,7 @@ class AddressBookSyncer @AssistedInject constructor(
             client = client,
             localAddressBook = addressBook,
             collectionInfo = collection,
-            remoteCollection = CardDavCollection(httpClient, collection.url),
+            remoteCollection = remoteCollection(httpClient, collection),
             resync = resync,
             syncFrameworkUpload = syncFrameworkUpload,
             settings = settings
@@ -116,6 +122,26 @@ class AddressBookSyncer @AssistedInject constructor(
         syncManager.performSync()
 
         logger.info("Contacts sync complete")
+    }
+
+    /**
+     * Creates the remote address book: [JmapAddressBookCollection] for JMAP services,
+     * [CardDavCollection] otherwise.
+     */
+    private suspend fun remoteCollection(httpClient: HttpClient, collection: Collection): WebDavCollection {
+        val service = serviceRepository.get(collection.serviceId)
+        if (service == null || !service.isJmap())
+            return CardDavCollection(httpClient, collection.url)
+
+        val addressBookId = requireNotNull(collection.remoteId) { "JMAP address book without remote ID" }
+        val client = jmapClient
+            ?: JmapClient.connect(httpClient, requireNotNull(service.jmapSessionUrl)).also { jmapClient = it }
+        return JmapAddressBookCollection(
+            client = client,
+            accountId = requireNotNull(service.jmapAccountId),
+            addressBookId = addressBookId,
+            collectionUrl = collection.url
+        )
     }
 
     private suspend fun handleGroupMethodChange(

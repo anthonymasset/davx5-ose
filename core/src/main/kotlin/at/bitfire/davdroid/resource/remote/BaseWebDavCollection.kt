@@ -5,6 +5,7 @@
 package at.bitfire.davdroid.resource.remote
 
 import at.bitfire.dav4jvm.QuotedStringUtils
+import at.bitfire.dav4jvm.ktor.DavCollection
 import at.bitfire.dav4jvm.ktor.DavResource
 import at.bitfire.dav4jvm.ktor.MultiStatusItem
 import at.bitfire.dav4jvm.ktor.Response
@@ -44,6 +45,11 @@ abstract class BaseWebDavCollection(
 ) : WebDavCollection {
 
     private val logger get() = Logger.getLogger(javaClass.name)
+
+    abstract val davCollection: DavCollection
+
+    override val host: String
+        get() = url.host
 
     // create
 

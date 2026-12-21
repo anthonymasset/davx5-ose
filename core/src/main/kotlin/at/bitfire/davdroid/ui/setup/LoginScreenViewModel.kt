@@ -23,6 +23,7 @@ import at.bitfire.davdroid.log.FileLoggerFactory
 import at.bitfire.davdroid.network.HttpClientBuilder
 import at.bitfire.davdroid.repository.AccountRepository
 import at.bitfire.davdroid.servicedetection.DavResourceFinder
+import at.bitfire.davdroid.servicedetection.JmapResourceFinder
 import at.bitfire.davdroid.settings.AccountSettings
 import at.bitfire.davdroid.settings.Credentials
 import at.bitfire.davdroid.settings.SettingsManager
@@ -59,6 +60,7 @@ class LoginScreenViewModel @AssistedInject constructor(
     private val logger: Logger,
     val loginTypesProvider: LoginTypesProvider,
     private val resourceFinderFactory: DavResourceFinder.Factory,
+    private val jmapResourceFinderFactory: JmapResourceFinder.Factory,
     settingsManager: SettingsManager,
     private val loginValidator: Optional<LoginValidator>,
     private val credentialManager: CredentialManager
@@ -332,15 +334,20 @@ class LoginScreenViewModel @AssistedInject constructor(
                 }
                 .build()
                 .use { httpClient ->
-                    val finder = resourceFinderFactory.create(
-                        baseUri,
-                        credentials,
-                        httpClient,
-                        log = fileLoggerContext.logger  // log resource detection to logFile
-                    )
-
                     // run the actual service detection
-                    finder.findInitialConfiguration()
+                    if (loginInfo.jmap)
+                        jmapResourceFinderFactory.create(
+                            baseUri,
+                            httpClient,
+                            log = fileLoggerContext.logger
+                        ).findInitialConfiguration()
+                    else
+                        resourceFinderFactory.create(
+                            baseUri,
+                            credentials,
+                            httpClient,
+                            log = fileLoggerContext.logger  // log resource detection to logFile
+                        ).findInitialConfiguration()
                 }
         }
         return result to SERVICE_DETECTION_LOG_FILE

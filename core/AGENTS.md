@@ -50,12 +50,16 @@ db/           Room database — AppDatabase, DAOs, entities, migrations
 di/           Hilt modules and qualifiers
 repository/   Business-logic wrappers around DAOs
 sync/         Sync managers (Calendar, Contacts, Tasks, Jtx) and workers, Android Account logic
-network/      HTTP/WebDAV layer (Ktor + OkHttp + dav4jvm)
+network/      HTTP/WebDAV layer (Ktor + OkHttp + dav4jvm); network/jmap: JMAP client (RFC 8620)
+resource/     Local* wrappers around :synctools; remote/: protocol-neutral WebDavCollection with CalDAV/CardDAV
+              and JMAP (remote/jmap) implementations
+servicedetection/  Service/collection detection: DavResourceFinder + WebDAV refreshers; Jmap* for JMAP services
+              (a JMAP service is a carddav/caldav Service with jmapSessionUrl set)
 webdav/       WebDAV file operations
 ui/           Compose screens, ViewModels, Activities
 startup/      StartupAction interface and built-in actions
 settings/     Preference management and migrations
-push/         UnifiedPush / FCM integration
+push/         UnifiedPush / FCM integration; WebDAV-Push and JMAP push (JmapPushManager)
 log/          Logging infrastructure
 ```
 

@@ -63,6 +63,7 @@ class RefreshCollectionsWorker @AssistedInject constructor(
     private val collectionsWithoutHomeSetRefresherFactory: CollectionsWithoutHomeSetRefresher.Factory,
     private val homeSetRefresherFactory: HomeSetRefresher.Factory,
     private val httpClientBuilder: HttpClientBuilder,
+    private val jmapCollectionsRefresherFactory: JmapCollectionsRefresher.Factory,
     private val logger: Logger,
     private val notificationRegistry: NotificationRegistry,
     private val principalsRefresherFactory: PrincipalsRefresher.Factory,
@@ -154,6 +155,12 @@ class RefreshCollectionsWorker @AssistedInject constructor(
                 .fromAccount(accountId)
                 .build()
                 .use { httpClient ->
+                    if (service.isJmap()) {
+                        // JMAP has no principals/home sets, the collections are queried directly
+                        jmapCollectionsRefresherFactory.create(service, httpClient).refreshCollections()
+                        return@use
+                    }
+
                     val refresher = collectionsWithoutHomeSetRefresherFactory.create(service, httpClient)
 
                     // refresh home set list (from principal url)

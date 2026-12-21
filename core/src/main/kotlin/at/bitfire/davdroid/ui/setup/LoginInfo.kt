@@ -18,5 +18,8 @@ data class LoginInfo(
     val suggestedGroupMethod: GroupMethod = GroupMethod.GROUP_VCARDS,
 
     /** The URL that was used for fetching the configuration, if any */
-    val preconfigurationUrl: String? = null
+    val preconfigurationUrl: String? = null,
+
+    /** Whether to detect JMAP services (instead of CalDAV/CardDAV) at [baseUri] */
+    val jmap: Boolean = false
 )

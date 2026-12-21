@@ -351,6 +351,7 @@
     <string name="login_account_not_added">Account could not be added</string>
     <string name="login_finish">Finish</string>
     <string name="login_type_advanced">Advanced login</string>
+    <string name="login_type_jmap">JMAP (experimental)</string>
     <string name="login_no_client_certificate_optional">No client certificate (optional)</string>
     <string name="login_client_certificate_selected">Client certificate: %s</string>
     <string name="login_no_certificate_found">No certificate found</string>

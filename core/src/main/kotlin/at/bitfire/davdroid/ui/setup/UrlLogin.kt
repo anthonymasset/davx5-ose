@@ -5,6 +5,7 @@
 package at.bitfire.davdroid.ui.setup
 
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -78,6 +79,8 @@ object UrlLogin : LoginType {
 
 @Composable
 fun UrlLoginScreen(
+    @StringRes title: Int = R.string.login_type_url,
+    urlPlaceholder: String = "dav.example.com/path",
     url: String,
     onSetUrl: (String) -> Unit = {},
     username: String,
@@ -95,7 +98,7 @@ fun UrlLoginScreen(
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
             Text(
-                stringResource(R.string.login_type_url),
+                stringResource(title),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -108,7 +111,7 @@ fun UrlLoginScreen(
                 value = url,
                 onValueChange = onSetUrl,
                 label = { Text(stringResource(R.string.login_base_url)) },
-                placeholder = { Text("dav.example.com/path") },
+                placeholder = { Text(urlPlaceholder) },
                 singleLine = true,
                 leadingIcon = {
                     Icon(Icons.Default.Folder, null)

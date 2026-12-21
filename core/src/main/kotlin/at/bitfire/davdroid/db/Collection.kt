@@ -153,7 +153,10 @@ data class Collection(
     val pushSubscriptionExpires: Long? = null,
 
     /** WebDAV-Push: when the [pushSubscription] was created/updated (timestamp) */
-    val pushSubscriptionCreated: Long? = null
+    val pushSubscriptionCreated: Long? = null,
+
+    /** JMAP: ID of the address book/calendar on the server (in this case, [url] is only a local identifier) */
+    val remoteId: String? = null
 
 ) {
     init {

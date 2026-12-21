@@ -53,7 +53,9 @@ import javax.inject.Singleton
     SyncStats::class,
     WebDavDocument::class,
     WebDavMount::class
-], exportSchema = true, version = 22, autoMigrations = [
+], exportSchema = true, version = 24, autoMigrations = [
+    AutoMigration(from = 23, to = 24),      // JMAP push: service.jmapPushVapidKey/SubscriptionId/Endpoint/Expires
+    AutoMigration(from = 22, to = 23),      // JMAP: service.jmapSessionUrl/jmapAccountId, collection.remoteId
     AutoMigration(from = 20, to = 21),      // service: add accountId
     AutoMigration(from = 19, to = 20),      // add account, account_setting
     AutoMigration(from = 18, to = 19),      // collection: add pushRegisteredEndpoint

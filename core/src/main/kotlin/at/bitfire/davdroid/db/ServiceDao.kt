@@ -102,4 +102,10 @@ interface ServiceDao {
 
     @Query("UPDATE service SET accountName=null, accountId=:accountId WHERE accountName=:name")
     fun migrateLegacyAccount(name: String, accountId: Long)
+
+    @Query("UPDATE service SET jmapPushVapidKey=:vapidKey WHERE id=:id")
+    suspend fun updateJmapPushVapidKey(id: Long, vapidKey: String?)
+
+    @Query("UPDATE service SET jmapPushSubscriptionId=:subscriptionId, jmapPushEndpoint=:endpoint, jmapPushExpires=:expires WHERE id=:id")
+    suspend fun updateJmapPushSubscription(id: Long, subscriptionId: String?, endpoint: String?, expires: Long?)
 }

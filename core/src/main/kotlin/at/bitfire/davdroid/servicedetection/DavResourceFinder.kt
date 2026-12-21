@@ -473,7 +473,12 @@ class DavResourceFinder @AssistedInject constructor(
             val homeSets: MutableSet<Url> = HashSet(),
             val collections: MutableMap<Url, Collection> = HashMap(),
 
-            val emails: MutableList<String> = LinkedList()
+            val emails: MutableList<String> = LinkedList(),
+
+            /** JMAP session URL (only for JMAP services, see [JmapResourceFinder]) */
+            val jmapSessionUrl: Url? = null,
+            /** JMAP account ID (only for JMAP services) */
+            val jmapAccountId: String? = null
         )
 
     }

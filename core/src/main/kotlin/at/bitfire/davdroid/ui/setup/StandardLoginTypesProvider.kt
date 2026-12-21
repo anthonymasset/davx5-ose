@@ -21,7 +21,8 @@ class StandardLoginTypesProvider @Inject constructor(
         UrlLogin,
         EmailLogin,
         preconfiguredSettingsLogin,
-        AdvancedLogin
+        AdvancedLogin,
+        JmapLogin
     )
 
     private val specificLoginTypes = listOf(

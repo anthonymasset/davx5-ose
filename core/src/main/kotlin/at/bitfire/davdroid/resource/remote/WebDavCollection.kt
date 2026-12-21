@@ -4,7 +4,6 @@
 
 package at.bitfire.davdroid.resource.remote
 
-import at.bitfire.dav4jvm.ktor.DavCollection
 import at.bitfire.davdroid.resource.local.SyncState
 import io.ktor.http.Url
 import io.ktor.http.content.OutgoingContent
@@ -13,12 +12,15 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Provides remote collection access as required for [at.bitfire.davdroid.sync.SyncManager].
  *
- * Currently, most call sites just call through [davCollection], but the goal is to provide
- * all remote collection operations that are required for synchronization here.
+ * The interface is protocol-neutral: besides the WebDAV-based [CalDavCollection] and [CardDavCollection],
+ * it's also implemented by JMAP collections (see [at.bitfire.davdroid.resource.remote.jmap.JmapCollection]). Implementations
+ * that don't use HTTP status codes signal member-level errors with [RemoteMemberException] and an invalid sync
+ * state with [InvalidSyncStateException].
  */
 interface WebDavCollection {
 
-    val davCollection: DavCollection
+    /** host of the remote collection (used to decide whether external resources may be retrieved with credentials) */
+    val host: String
 
     // create
 
@@ -43,7 +45,14 @@ interface WebDavCollection {
 
     data class PutMemberResult(
         val eTag: String? = null,
-        val scheduleTag: String? = null
+        val scheduleTag: String? = null,
+
+        /**
+         * File name assigned by the server, if it differs from the requested one (for instance
+         * because the server assigns IDs itself, like JMAP). `null` means that the requested
+         * file name has been used.
+         */
+        val fileName: String? = null
     )
 
 
@@ -113,6 +122,7 @@ interface WebDavCollection {
      *   when a changed member is listed without ETag
      * @throws at.bitfire.dav4jvm.ktor.exception.HttpException on other HTTP errors (for instance,
      *   if the sync-token is invalid)
+     * @throws InvalidSyncStateException if [since] is not valid (anymore) and the caller should start an initial sync
      */
     fun listChanges(since: SyncState?): Flow<CollectionSyncItem>
 

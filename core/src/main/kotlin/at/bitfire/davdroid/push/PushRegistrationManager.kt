@@ -36,6 +36,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -65,6 +66,7 @@ class PushRegistrationManager @Inject constructor(
     private val notificationManager: PushNotificationManager,
     private val notificationRegistry: NotificationRegistry,
     private val httpClientBuilder: HttpClientBuilder,
+    private val jmapPushManager: JmapPushManager,
     private val logger: Logger,
     private val serviceRepository: DavServiceRepository
 ) {
@@ -106,7 +108,9 @@ class PushRegistrationManager @Inject constructor(
         val instance = serviceId.toString()
 
         val isDistributorSelected = distributorManager.getDistributorToUse() != null
-        if (isDistributorSelected)
+        if (isDistributorSelected && service.isJmap())
+            updateJmapService(service, instance)
+        else if (isDistributorSelected)
             try {
                 val vapid = collectionRepository.getVapidKey(serviceId)
                 if (vapid != null) {    // only register when there's a VAPID key
@@ -135,6 +139,25 @@ class PushRegistrationManager @Inject constructor(
 
         // UnifiedPush has now been called. It will do its work and then asynchronously call back to UnifiedPushService, which
         // will then call processSubscription or removeSubscription.
+    }
+
+    /**
+     * Registers the UnifiedPush instance of a JMAP service when it has collections that are synchronized.
+     *
+     * In contrast to WebDAV-Push, JMAP push doesn't require a VAPID key (it's only used when the server
+     * provides one). The subscription itself is created in [processSubscription].
+     */
+    private suspend fun updateJmapService(service: Service, instance: String) {
+        val anySyncable = collectionRepository.getByService(service.id).any { it.sync }
+        if (anySyncable) {
+            logger.fine("Registering UnifiedPush instance for JMAP service $instance")
+            try {
+                UnifiedPush.register(context, instance, "${service.accountName} (${service.type}, JMAP)", service.jmapPushVapidKey)
+            } catch (e: UnifiedPush.VapidNotValidException) {
+                logger.log(Level.WARNING, "Couldn't register invalid VAPID key for JMAP service ${service.id}", e)
+            }
+        } else
+            unsubscribeAll(service)
     }
 
     private suspend fun notifyDistributorSelection() {
@@ -167,6 +190,22 @@ class PushRegistrationManager @Inject constructor(
      */
     suspend fun processSubscription(serviceId: Long, endpoint: PushEndpoint): Unit = mutex.withLock {
         val service = serviceRepository.get(serviceId) ?: return
+
+        if (service.isJmap()) {
+            try {
+                jmapPushManager.subscribe(
+                    service = service,
+                    endpointUrl = endpoint.url,
+                    p256dh = endpoint.pubKeySet?.pubKey,
+                    auth = endpoint.pubKeySet?.auth
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.log(Level.WARNING, "Couldn't register push subscription at JMAP server", e)
+            }
+            return
+        }
 
         try {
             // subscribe to collections which are selected for synchronization
@@ -243,6 +282,15 @@ class PushRegistrationManager @Inject constructor(
     }
 
     private suspend fun unsubscribeAll(service: Service) {
+        if (service.isJmap()) {
+            try {
+                jmapPushManager.unsubscribe(service)
+            } catch (_: InvalidAccountException) {
+                // couldn't create authenticating HTTP client because account is not available
+            }
+            return
+        }
+
         val unsubscribeFrom = collectionRepository.getPushRegistered(service.id)
 
         try {
@@ -340,7 +388,8 @@ class PushRegistrationManager @Inject constructor(
      * If there are no push-capable collections, a potentially existing worker is canceled.
      */
     private suspend fun updatePeriodicWorker() {
-        val workerNeeded = collectionRepository.anyPushCapable()
+        val workerNeeded = collectionRepository.anyPushCapable() ||
+                serviceRepository.getAll().any { it.isJmap() }      // JMAP push subscriptions have to be renewed, too
 
         val workManager = WorkManager.getInstance(context)
         if (workerNeeded) {

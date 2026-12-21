@@ -13,7 +13,6 @@ import at.bitfire.davdroid.resource.local.LocalAddressBook
 import at.bitfire.davdroid.resource.local.LocalContact
 import at.bitfire.davdroid.resource.local.LocalGroup
 import at.bitfire.davdroid.resource.local.LocalResource
-import at.bitfire.davdroid.resource.remote.CardDavCollection
 import at.bitfire.davdroid.resource.remote.WebDavCollection
 import at.bitfire.davdroid.resource.workaround.ContactDirtyVerifier
 import at.bitfire.davdroid.sync.groups.CategoriesStrategy
@@ -84,7 +83,7 @@ class ContactsSyncManager @AssistedInject constructor(
     @Assisted val client: LocalStorageClient,
     @Assisted override val localCollection: LocalAddressBook,
     @Assisted collectionInfo: Collection,
-    @Assisted override val remoteCollection: CardDavCollection,
+    @Assisted override val remoteCollection: WebDavCollection,
     @Assisted resync: ResyncType?,
     @Assisted val syncFrameworkUpload: Boolean,
     @Assisted settings: SyncSettings,
@@ -110,7 +109,7 @@ class ContactsSyncManager @AssistedInject constructor(
             client: LocalStorageClient,
             localAddressBook: LocalAddressBook,
             collectionInfo: Collection,
-            remoteCollection: CardDavCollection,
+            remoteCollection: WebDavCollection,
             resync: ResyncType?,
             syncFrameworkUpload: Boolean,
             settings: SyncSettings
@@ -208,7 +207,7 @@ class ContactsSyncManager @AssistedInject constructor(
                         // retrieve external resource (like a photo) from a URL (not necessarily HTTP[S])
                         val retriever = resourceRetrieverFactory.create(
                             accountId,
-                            remoteCollection.davCollection.location.host
+                            remoteCollection.host
                         )
                         return retriever.retrieve(url)
                     }

@@ -60,6 +60,14 @@ class DavServiceRepository @Inject constructor(
     suspend fun renameAccount(oldName: String, newName: String) =
         dao.renameAccount(oldName, newName)
 
+    /** Updates the VAPID key that the JMAP server provides for Web Push. */
+    suspend fun updateJmapPushVapidKey(id: Long, vapidKey: String?) =
+        dao.updateJmapPushVapidKey(id, vapidKey)
+
+    /** Updates (or clears, if all values are `null`) the JMAP push subscription of a service. */
+    suspend fun updateJmapPushSubscription(id: Long, subscriptionId: String?, endpoint: String?, expires: Long?) =
+        dao.updateJmapPushSubscription(id, subscriptionId, endpoint, expires)
+
 
     // Delete
 
