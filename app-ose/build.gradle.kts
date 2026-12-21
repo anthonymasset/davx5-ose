@@ -13,10 +13,18 @@ plugins {
 
 android {
     defaultConfig {
-        applicationId = "at.bitfire.davdroid"
+        // JMAP variant: own package ID so that it can be installed beside DAVx⁵
+        applicationId = "at.bitfire.davdroid.jmap"
 
         // versionCode and versionName are defined in the build-logic submodule (AppVersion)
-        base.archivesName = "davx5-$versionCode-$versionName"
+        base.archivesName = "davx5-ose-jmap-$versionCode-$versionName"
+
+        /* Account types must be unique on the device, too (otherwise the authenticators of DAVx⁵ and
+        this variant would conflict), so they're derived from the package ID. (account_type_db is already
+        derived from the package ID by the davx5.common-buildconfig plugin.) */
+        resValue("string", "app_name", "davx5-ose-jmap")
+        resValue("string", "account_type", "${applicationId}")
+        resValue("string", "account_type_address_book", "${applicationId}.address_book")
 
         /* Android prevents having two apps installed with the same provider authority name. In that case,
         Google Play just shows a generic "Can't install DAVx5" message. So we derive the authority names
